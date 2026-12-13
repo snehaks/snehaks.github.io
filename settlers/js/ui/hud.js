@@ -34,15 +34,14 @@ export class Hud {
     this.buttons = {};
 
     const build = $('build');
+    for (const [mode, label, note] of [['road', 'Road', 'flag to flag'], ['unroad', 'Remove road', 'tap a road']]) {
+      this.buttons[mode] = this._modeButton(build, mode, `${label}<small>${note}</small>`);
+    }
     for (const typeId in BUILDINGS) {
       const def = BUILDINGS[typeId];
       if (def.placeable === false) continue;
-      const btn = document.createElement('button');
       const cost = Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
-      btn.innerHTML = `${def.name}<small>${cost}</small>`;
-      btn.addEventListener('click', () => this.setMode(this.mode === typeId ? '' : typeId));
-      build.appendChild(btn);
-      this.buttons[typeId] = btn;
+      this.buttons[typeId] = this._modeButton(build, typeId, `${def.name}<small>${cost}</small>`);
     }
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
@@ -58,10 +57,12 @@ export class Hud {
     $('newgame').addEventListener('click', () => onNewGame());
   }
 
-  /** Shows the turn buttons and the right hint for the 3D or 2D view. */
-  setViewKind(kind) {
-    this.viewKind = kind;
-    for (const id of ['rotl', 'rotr']) document.getElementById(id).hidden = kind !== '3d';
+  _modeButton(bar, mode, html) {
+    const btn = document.createElement('button');
+    btn.innerHTML = html;
+    btn.addEventListener('click', () => this.setMode(this.mode === mode ? '' : mode));
+    bar.appendChild(btn);
+    return btn;
   }
 
   setMode(typeId) {
@@ -105,6 +106,7 @@ export class Hud {
 
   showMessage(text) {
     this.message.textContent = text;
+    this.message.style.top = `${$('top').offsetHeight + 8}px`; // the top bar grows on narrow screens
     this.message.style.opacity = '1';
     this.messageLeft = 3;
   }
@@ -126,9 +128,8 @@ export class Hud {
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
     this._updateActions();
-    const hq = w.hq();
-    const shown = Object.keys(GOODS).filter((g) => cnt(hq.stockOut, g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool', 'soldier'].includes(g));
-    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&nbsp; ');
+    const shown = Object.keys(GOODS).filter((g) => w.stored(g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool', 'soldier'].includes(g));
+    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population()} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
@@ -136,13 +137,17 @@ export class Hud {
   }
 
   hint() {
+    if (this.mode === 'road') return 'Tap where the road starts (a building or flag), then where it ends. Tap Road again to stop.';
+    if (this.mode === 'unroad') return 'Tap the middle of a road, or a flag you placed, to remove it.';
     if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
-    if (this.viewKind === '3d') return "Tap a building to see what it's doing. Drag to move, pinch to zoom, twist to turn.";
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
 
   describe(b) {
     const lines = [b.name];
+    const roads = this.world.roads;
+    if (b.player === 1 && !roads.connected(b)) lines.push('Not connected to a road. Tap Road, then this building, then the headquarters or a road.');
+    else if (b.player === 1 && !roads.staffed(b.door, this.world.hq().door)) lines.push('Its road is waiting for a free settler to carry goods.');
     if (b.player === 2) {
       lines[0] = b.name;
       lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
@@ -151,9 +156,14 @@ export class Hud {
     if (!b.constructed) {
       const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
       lines.push(`Under construction: ${need.join(', ')}`);
-    } else if (b.isStorage) {
+    } else if (b.id === this.world.hqId) {
       lines.push('Storehouse. New carriers come from here.');
-      if (b.id === this.world.hqId) lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
+      lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
+    } else if (b.isStorage) {
+      const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
+      lines.push('Keeps surplus goods until they are needed.');
+      lines.push(`Space used: ${b.totalOut()}/${b.def.capacity}`);
+      if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
