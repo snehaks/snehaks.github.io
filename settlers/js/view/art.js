@@ -1,7 +1,7 @@
 // Code-drawn art: trees, rocks, goods, settlers and buildings.
 // Everything that holds still (trees, rocks, goods, building bodies) is painted
 // once into a sprite (see sprites.js) and stamped each frame. Only moving parts
-// (settlers, flags, the saw, smoke) are drawn live. Every picture in the game
+// (settlers, the saw, smoke) are drawn live. Every picture in the game
 // comes from this file, so it can later be swapped for image files.
 import { S } from '../sim/settler.js';
 import { diamond } from './iso.js';
@@ -461,6 +461,7 @@ const LIFT = 3; // height of the stone plinth the walls stand on
 const STYLES = {
   headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
   storage: { hw: 28, h: 17, roof: 17, wall: [0.66, 0.48, 0.3], roofCol: [0.5, 0.36, 0.24], tex: 'plank' },
+  house: { hw: 20, h: 18, roof: 15, wall: [0.8, 0.72, 0.6], roofCol: [0.6, 0.26, 0.2], tex: 'plaster' },
   woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.62, 0.43, 0.25], roofCol: [0.52, 0.56, 0.26], tex: 'log' },
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
@@ -799,6 +800,14 @@ function buildingBody(c, typeId) {
 export function buildingSprite(typeId) {
   const st = styleOf(typeId);
   return sprite(`b:${typeId}`, st.hw + 30, st.h + st.roof + 40, st.hw * 0.5 + 22, (c) => buildingBody(c, typeId));
+}
+
+/** A finished building with its sails or saw at rest, for pictures outside the map. */
+export function drawBuildingStill(ctx, typeId) {
+  stamp(ctx, buildingSprite(typeId), 0, 0);
+  const a = anchorsOf(typeId);
+  if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
+  if (typeId === 'sawmill') drawSaw(ctx, a.saw[0], a.saw[1], false, 0);
 }
 
 export function drawBuilding(ctx, x, y, b, t, selected) {
