@@ -216,16 +216,44 @@ export function drawRock(ctx, px, py, amount, cx, cy) {
   stamp(ctx, spr, px, py);
 }
 
-/** A grazing or watchful deer standing at (x, y). `way` is 1 to face right, -1 left. */
-export function drawDeer(c, x, y, way) {
+/**
+ * A deer standing at (x, y). `way` is 1 to face right, -1 left. `graze` runs from
+ * 0 (head up) to 1 (nose in the grass); `chew` nibbles; `step` swings the legs.
+ */
+export function drawDeer(c, x, y, way, graze = 0, chew = 0, step = 0) {
   softShadow(c, x, y + 1, 9, 3, 0.25);
-  for (const dx of [-5, -2, 3, 6]) line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(96,62,36)', 1.4);
+  [-5, -2, 3, 6].forEach((dx, k) => {
+    const swing = k % 2 ? step : -step;
+    line(c, x + dx * way, y - 6, x + (dx + swing) * way, y, 'rgb(96,62,36)', 1.4);
+  });
   ellipse(c, x, y - 8, 8, 4.4, 'rgb(172,118,66)');
   ellipse(c, x - 7 * way, y - 9, 2.2, 2.6, 'rgb(240,230,210)');
-  line(c, x + 5 * way, y - 9, x + 9 * way, y - 15, 'rgb(172,118,66)', 3.4);
-  ellipse(c, x + 10 * way, y - 15.5, 3.4, 2.4, 'rgb(186,132,78)');
-  for (const lean of [-2.6, 1.6]) line(c, x + 9 * way, y - 17, x + (9 + lean) * way, y - 23, 'rgb(230,214,180)', 1.1);
-  circle(c, x + 11 * way, y - 16, 0.7, '#201008');
+  // the neck swings down from the shoulder to reach the grass
+  const hx = x + (10 + graze * 3) * way;
+  const hy = y - 15.5 + graze * 13 + chew;
+  line(c, x + 5 * way, y - 9, hx - way, hy + 0.5, 'rgb(172,118,66)', 3.4);
+  ellipse(c, hx, hy, 3.4, 2.4, 'rgb(186,132,78)');
+  for (const lean of [-2.6, 1.6]) line(c, hx - way, hy - 1.5, hx + (lean - 1) * way, hy - 7.5, 'rgb(230,214,180)', 1.1);
+  circle(c, hx + way, hy - 0.5, 0.7, '#201008');
+}
+
+/** A deer of the herd at `time` seconds: it grazes, looks up, and ambles a little. */
+export function drawGrazingDeer(c, x, y, seed, time) {
+  const t = time + hash01(seed, 3, 7) * 40; // each one on its own clock
+  const ease = (v) => v * v * (3 - 2 * v);
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  // ambles a few steps one way and back, standing still in between
+  const half = 9 + hash01(seed, 4, 7) * 6;
+  const leg = t % half;
+  const forward = Math.floor(t / half) % 2 === 0;
+  const walk = ease(clamp(leg / 2.5));
+  const offset = (forward ? walk : 1 - walk) * 12 - 6;
+  const walking = leg < 2.5;
+  const way = forward ? 1 : -1;
+  // head down to feed once it has stopped, up again before it moves on
+  const graze = walking ? 0 : ease(clamp((leg - 2.8) / 0.8)) * ease(clamp((half - 0.4 - leg) / 0.8));
+  const chew = graze > 0.9 ? Math.abs(Math.sin(t * 7)) * 1.2 : 0;
+  drawDeer(c, x + offset, y, way, graze, chew, walking ? Math.sin(t * 9) * 2.2 : 0);
 }
 
 // --- Goods ------------------------------------------------------------------------
@@ -361,11 +389,30 @@ function goodBody(c, good) {
       line(c, 0, -6, 0, -9, 'rgb(190,40,34)', 2);
       break;
     }
-    case 'tool': {
+    case 'archer': {
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      line(c, -4, -7, 3, 0, 'rgb(130,86,46)', 2);
+      line(c, 3, 0, -4, 6, 'rgb(130,86,46)', 2);
+      line(c, -4, -7, -4, 6, 'rgb(240,236,220)', 0.8);
+      line(c, -6, 0, 6, 0, 'rgb(96,64,36)', 1.2);
+      poly(c, [[6, -2.2], [9, 0], [6, 2.2]], 'rgb(160,166,178)');
+      break;
+    }
+    case 'copper_ingot': {
+      softShadow(c, 0, 3, 8, 2.8, 0.28);
+      for (const [x, y] of [[-3.4, 1.4], [3.4, 1.4], [0, -2.2]]) {
+        polyGrad(c, [[x - 5, y + 2], [x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 5, y + 2]], 'rgb(240,150,90)', 'rgb(140,66,30)');
+        poly(c, [[x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 3.2, y - 0.6], [x - 3.2, y - 0.6]], 'rgba(255,215,180,0.6)');
+      }
+      break;
+    }
+    case 'iron_tool':
+    case 'copper_tool': {
+      const metal = good === 'copper_tool' ? 'rgb(212,112,56)' : 'rgb(150,156,168)';
       softShadow(c, 0, 3, 8, 2.6, 0.26);
       line(c, -5, 3, 4, -5, 'rgb(130,86,46)', 2);
-      poly(c, [[1.5, -7.6], [7, -4], [5.4, -1.6], [0, -5.4]], 'rgb(150,156,168)');
-      line(c, -4, -5, 5, 3, 'rgb(150,156,168)', 1.4);
+      poly(c, [[1.5, -7.6], [7, -4], [5.4, -1.6], [0, -5.4]], metal);
+      line(c, -4, -5, 5, 3, metal, 1.4);
       line(c, 2.4, 2, 5.6, 5.4, 'rgb(130,86,46)', 1.6);
       break;
     }
@@ -388,6 +435,7 @@ const ROLE_COLORS = {
   stonecutter: [0.48, 0.5, 0.56],
   sawyer: [0.68, 0.46, 0.2],
   soldier: [0.72, 0.16, 0.14],
+  archer: [0.3, 0.44, 0.24],
   carrier: [0.86, 0.76, 0.5],
   fisher: [0.3, 0.5, 0.7],
   farmer: [0.78, 0.66, 0.3],
@@ -423,7 +471,8 @@ export function drawSettler(ctx, x, y, s, t) {
   circle(ctx, x - 0.4, headY - 0.2, 3.4, SKIN);
   drawHat(ctx, x, headY, s.role);
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
-  if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING, t + s.id);
+  if (s.role === 'archer') drawBow(ctx, x, bodyY);
+  if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);
   if (s.carrying) drawGood(ctx, x, headY - 8, s.carrying);
 }
 
@@ -436,8 +485,18 @@ function drawSword(ctx, x, bodyY, fighting, t) {
   if (fighting && Math.sin(t * 14) > 0.7) circle(ctx, hx + 8, hy - 8, 3, 'rgba(255,240,150,0.85)');
 }
 
+function drawBow(ctx, x, bodyY) {
+  const bx = x + 6;
+  line(ctx, bx, bodyY - 9, bx + 4, bodyY, 'rgb(120,78,40)', 1.6);
+  line(ctx, bx + 4, bodyY, bx, bodyY + 7, 'rgb(120,78,40)', 1.6);
+  line(ctx, bx, bodyY - 9, bx, bodyY + 7, 'rgba(240,236,220,0.85)', 0.7);
+}
+
 function drawHat(ctx, x, y, role) {
   switch (role) {
+    case 'archer':
+      poly(ctx, [[x - 5, y - 1], [x - 1, y - 8], [x + 6, y - 2.5]], css([0.2, 0.4, 0.22]));
+      break;
     case 'carrier':
       ellipse(ctx, x, y - 2.6, 5.4, 2, css([0.5, 0.36, 0.2]));
       ellipse(ctx, x, y - 3.6, 3.3, 1.8, css([0.64, 0.48, 0.28]));
@@ -523,6 +582,8 @@ const STYLES = {
   weaponsmith: { hw: 21, h: 15, roof: 13, wall: [0.5, 0.48, 0.5], roofCol: [0.3, 0.3, 0.38], tex: 'stone' },
   barracks: { hw: 26, h: 17, roof: 14, wall: [0.7, 0.62, 0.5], roofCol: [0.66, 0.2, 0.2], tex: 'plank' },
   stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
+  archery_range: { hw: 25, h: 13, roof: 13, wall: [0.68, 0.54, 0.34], roofCol: [0.28, 0.44, 0.24], tex: 'plank' },
+  watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
@@ -744,7 +805,7 @@ function buildingBody(c, typeId) {
   outline(c, [L, B, R], 'rgba(30,20,10,0.35)', 1);
 
   // doors and windows
-  if (typeId === 'guard_tower') {
+  if (typeId === 'guard_tower' || typeId === 'watchtower') {
     doorOn(c, B, R, 0.18, 0.42, 9);
     for (const [p0, p1, u] of [[L, B, 0.5], [B, R, 0.68]]) {
       const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
@@ -777,6 +838,16 @@ function buildingBody(c, typeId) {
   }
 
   // little extras by type
+  if (typeId === 'archery_range') {
+    // straw targets in the yard
+    for (const [x, y] of [[hw + 7, 4], [-hw - 5, 6]]) {
+      line(c, x - 3, y + 4, x, y - 4, 'rgb(96,64,36)', 1.4);
+      line(c, x + 3, y + 4, x, y - 4, 'rgb(96,64,36)', 1.4);
+      circle(c, x, y - 5, 5.6, 'rgb(236,206,110)');
+      circle(c, x, y - 5, 3.6, 'rgb(244,240,226)');
+      circle(c, x, y - 5, 1.8, 'rgb(196,50,40)');
+    }
+  }
   if (typeId === 'storage') {
     // wide double doors, with stacked goods outside
     doorOn(c, B, R, 0.46, 0.68, Math.min(11, st.h * 0.65));
@@ -828,7 +899,7 @@ function buildingBody(c, typeId) {
     poly(c, [[hw + 1, 8], [hw + 9, 8], [hw + 8, 3], [hw + 2, 3]], 'rgb(110,78,48)');
     poly(c, [[hw - 1, 3], [hw + 11, 3], [hw + 8, -0.6], [hw + 2, -0.6]], 'rgb(66,70,80)');
     poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
-    drawGood(c, -hw - 4, 6, 'tool');
+    drawGood(c, -hw - 4, 6, 'iron_tool');
   }
   if (typeId === 'pig_farm') {
     // two pigs in the yard
@@ -906,6 +977,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     case 'stonecutter':
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
+    case 'watchtower':
     case 'guard_tower':
       if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t, b.player);
       break;

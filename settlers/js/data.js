@@ -10,11 +10,14 @@
 //   plant    - worker walks out and plants a tree
 //   convert  - worker turns inputs into an output inside the building
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
+//   recipes  - a workshop with several; it makes whichever output there is least of
 //   hqLimit  - a workshop idles while the headquarters and stores already hold this many of its output
 //   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig; bread digs faster
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
 //              it holds up to `capacity` defenders
+//   watch    - a watchtower: archers from the headquarters move in and shoot enemy soldiers
+//              within `range`; it claims no land
 //   housing  - no worker; each finished one raises the settler cap by `housing`
 
 export const BUILDINGS = {
@@ -87,11 +90,20 @@ export const BUILDINGS = {
   },
   smelter: {
     name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',
-    input: { ore: 1, coal: 1 }, output: 'iron', workTicks: 60, hqLimit: 24,
+    output: 'iron', workTicks: 60,
+    recipes: [
+      { input: { ore: 1, coal: 1 }, output: 'iron', hqLimit: 24 },
+      // copper melts easily: the same coal does twice as much
+      { input: { copper: 2, coal: 1 }, output: 'copper_ingot', yield: 2, hqLimit: 24 },
+    ],
   },
   toolsmith: {
     name: 'Toolsmith', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'toolsmith',
-    input: { copper: 1, plank: 1 }, output: 'tool', workTicks: 60, hqLimit: 30,
+    output: 'iron_tool', workTicks: 60,
+    recipes: [
+      { input: { iron: 1, plank: 1 }, output: 'iron_tool', hqLimit: 20 },
+      { input: { copper_ingot: 1, plank: 1 }, output: 'copper_tool', hqLimit: 20 },
+    ],
   },
   weaponsmith: {
     name: 'Weaponsmith', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'weaponsmith',
@@ -103,6 +115,13 @@ export const BUILDINGS = {
   },
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
+  },
+  archery_range: {
+    name: 'Archery Range', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'trainer',
+    input: { plank: 2, bread: 1 }, output: 'archer', workTicks: 80, hqLimit: 8,
+  },
+  watchtower: {
+    name: 'Watchtower', kind: 'watch', cost: { plank: 4, stone: 4 }, worker: 'archer', capacity: 2, range: 6,
   },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
@@ -121,11 +140,14 @@ export const GOODS = {
   coal: { name: 'Coal', start: 0 },
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
-  copper: { name: 'Copper', start: 0 },
+  copper: { name: 'Copper ore', start: 0 },
+  copper_ingot: { name: 'Copper', start: 0 },
   gold: { name: 'Gold', start: 0 },
-  tool: { name: 'Tools', start: 12 },
+  iron_tool: { name: 'Iron tools', start: 12 },
+  copper_tool: { name: 'Copper tools', start: 0 },
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
+  archer: { name: 'Archers', start: 0 },
 };
 
 // What miners and new settlers can eat, in the order it is reached for.
@@ -134,7 +156,24 @@ export const FOODS = ['bread', 'meat', 'fish'];
 // A miner who eats bread digs in this fraction of the usual time (meat and fish give no bonus).
 export const BREAD_DIG_TIME = 0.8;
 
-// Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
-export const needsTool = (def) => !!def.worker && def.kind !== 'military';
+// The kinds of tool, in the order a new worker reaches for them.
+export const TOOLS = ['iron_tool', 'copper_tool'];
+
+// Work with a copper tool takes this many times as long.
+export const COPPER_TOOL_TIME = 1.15;
+
+/** What a workshop can make: its `recipes`, or else the single one written on the building. */
+export const recipesOf = (def) => def.recipes
+  || [{ input: def.input || {}, output: def.output, yield: def.yield, hqLimit: def.hqLimit }];
+
+// Troops are trained people: they are kept at the headquarters, never in a Storage.
+export const TROOPS = ['soldier', 'archer'];
+export const isTroop = (good) => TROOPS.includes(good);
+
+/** The troop that mans a building of this kind, or '' for an ordinary building. */
+export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
+
+// Every worker except troops takes one tool from the headquarters (or a Storage) when they start the job.
+export const needsTool = (def) => !!def.worker && !troopOf(def);
 
 export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
