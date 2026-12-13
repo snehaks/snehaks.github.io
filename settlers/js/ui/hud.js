@@ -12,8 +12,8 @@ const SPEEDS = [1, 2, 4];
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['fisher', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
-  ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'smelter', 'toolsmith']],
+  ['Food', ['fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
+  ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower']],
   ['Town', ['house', 'storage']],
 ];
@@ -311,6 +311,7 @@ export class Hud {
       lines.push(`Under construction: ${need.join(', ')}`);
     } else if (b.id === this.world.hqId) {
       lines.push('Storehouse. New carriers come from here.');
+      lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
     } else if (b.isStorage) {
       const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
@@ -320,6 +321,7 @@ export class Hud {
     } else {
       lines.push(this.workerStatus(b));
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
+      if (b.def.eats) lines.push('Miners dig faster on bread than on other food');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);

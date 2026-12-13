@@ -11,7 +11,7 @@
 //   convert  - worker turns inputs into an output inside the building
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
 //   hqLimit  - a workshop idles while the headquarters and stores already hold this many of its output
-//   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig
+//   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig; bread digs faster
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
 //              it holds up to `capacity` defenders
@@ -40,6 +40,10 @@ export const BUILDINGS = {
   fisher: {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,
+  },
+  hunter: {
+    name: 'Hunter', kind: 'gather', cost: { plank: 2 }, worker: 'hunter',
+    resource: 'game', output: 'meat', radius: 7, workTicks: 55, restTicks: 40,
   },
   farm: {
     name: 'Farm', kind: 'farm', cost: { plank: 3, stone: 1 }, worker: 'farmer',
@@ -75,6 +79,11 @@ export const BUILDINGS = {
     name: 'Copper Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
     onMountain: true, deposit: 3, seam: 'a rusty copper seam',
     eats: true, input: {}, output: 'copper', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
+  },
+  gold_mine: {
+    name: 'Gold Mine', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'miner',
+    onMountain: true, deposit: 4, seam: 'a yellow gold seam',
+    eats: true, input: {}, output: 'gold', yield: 1, workTicks: 90, richTicks: 60, hqLimit: 24,
   },
   smelter: {
     name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',
@@ -113,6 +122,7 @@ export const GOODS = {
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
   copper: { name: 'Copper', start: 0 },
+  gold: { name: 'Gold', start: 0 },
   tool: { name: 'Tools', start: 12 },
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
@@ -120,6 +130,9 @@ export const GOODS = {
 
 // What miners and new settlers can eat, in the order it is reached for.
 export const FOODS = ['bread', 'meat', 'fish'];
+
+// A miner who eats bread digs in this fraction of the usual time (meat and fish give no bonus).
+export const BREAD_DIG_TIME = 0.8;
 
 // Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
 export const needsTool = (def) => !!def.worker && def.kind !== 'military';
